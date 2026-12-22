@@ -134,7 +134,7 @@ def test_normalizar_fecha_rechaza_no_fechas_y_futuras():
 
 def test_post_respuestas_201(base, monkeypatch, titulados):
     monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: titulados)
-    r = TestClient(app).post("/encuestas/titulados/respuestas", json={"answers": respuesta_valida(titulados)})
+    r = TestClient(app).post("/encuestas/titulados/respuestas", json={"answers": respuesta_valida(titulados), "consent": True})
     assert r.status_code == 201
     assert r.json()["submission_id"] == base.tablas["tss_submissions"][0]["id"]
 
@@ -143,7 +143,7 @@ def test_post_respuestas_422_con_errores_por_pregunta(base, monkeypatch, titulad
     monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: titulados)
     datos = respuesta_valida(titulados)
     datos.pop("genero")
-    r = TestClient(app).post("/encuestas/titulados/respuestas", json={"answers": datos})
+    r = TestClient(app).post("/encuestas/titulados/respuestas", json={"answers": datos, "consent": True})
     assert r.status_code == 422
     assert r.json()["detail"]["errores"] == {"genero": "Esta pregunta es obligatoria."}
 
@@ -159,6 +159,21 @@ def test_post_respuestas_404_si_la_encuesta_no_existe(base, monkeypatch):
 def test_post_respuestas_rechaza_texto_de_5_mb_sin_guardar(base, monkeypatch, empleadores):
     monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: empleadores)
     datos = respuesta_valida(empleadores) | {"competencias": "a" * 5_000_000}
-    r = TestClient(app).post("/encuestas/empleadores/respuestas", json={"answers": datos})
+    r = TestClient(app).post("/encuestas/empleadores/respuestas", json={"answers": datos, "consent": True})
     assert r.status_code == 422
     assert not base.tablas.get("tss_submissions")
+
+
+def test_post_respuestas_sin_consentimiento_se_rechaza_sin_guardar(base, monkeypatch, titulados):
+    monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: titulados)
+    for cuerpo in ({"answers": respuesta_valida(titulados)},
+                   {"answers": respuesta_valida(titulados), "consent": False}):
+        r = TestClient(app).post("/encuestas/titulados/respuestas", json=cuerpo)
+        assert r.status_code == 422
+        assert r.json()["detail"]["errores"] == {"consentimiento": respuestas.SIN_CONSENTIMIENTO}
+    assert not base.tablas.get("tss_submissions")
+
+
+def test_importacion_conserva_consentimiento_por_defecto(base, titulados):
+    guardar_respuesta("titulados", respuesta_valida(titulados), encuesta=titulados, importado=True)
+    assert base.tablas["tss_submissions"][0]["consent_given"] is True

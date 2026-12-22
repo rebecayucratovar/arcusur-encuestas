@@ -20,14 +20,15 @@ export async function obtenerEncuesta(slug: string): Promise<Survey> {
   return r.json()
 }
 
-export async function enviarRespuestas(slug: string, answers: Answers): Promise<string> {
+export async function enviarRespuestas(slug: string, answers: Answers, consent: boolean): Promise<string> {
   const r = await fetch(`${API_URL}/encuestas/${slug}/respuestas`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answers }),
+    body: JSON.stringify({ answers, consent }),
   })
   if (r.status === 422) {
     const { detail } = await r.json()
+    if (detail?.errores?.consentimiento) throw new Error(detail.errores.consentimiento)
     throw new ErrorValidacion(detail?.errores ?? {})
   }
   if (r.status === 429) {
