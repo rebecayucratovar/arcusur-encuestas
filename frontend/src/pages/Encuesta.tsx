@@ -24,7 +24,7 @@ const PRESENTACION: Record<string, { titulo: string; parrafos: string[]; nota?: 
       'La Carrera de Ingeniería de Sistemas de la Facultad de Ciencias y Tecnología (UMSS), en el marco de su proceso de Autoevaluación Académica, desarrolla la etapa de recopilación de información primaria mediante la aplicación del presente cuestionario dirigido a empleadores de profesionales titulados de la Carrera.',
       'El objetivo de esta encuesta es conocer la percepción del sector empleador respecto al desempeño profesional, competencias, capacidades y formación académica de los Ingenieros de Sistemas titulados por la Universidad Mayor de San Simón, con la finalidad de identificar fortalezas y oportunidades de mejora en el proceso formativo de la Carrera.',
     ],
-    nota: 'La información proporcionada será utilizada exclusivamente con fines académicos e institucionales, garantizando la confidencialidad y anonimato de las respuestas.',
+    nota: 'La información proporcionada será utilizada exclusivamente con fines académicos e institucionales, garantizando la confidencialidad de las respuestas: los resultados se presentan solo de forma agregada y los datos de contacto no se publican.',
   },
 }
 
@@ -104,6 +104,7 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
   const [enviando, setEnviando] = useState(false)
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   const [enviada, setEnviada] = useState(false)
+  const [acepta, setAcepta] = useState(false)
 
   useEffect(() => {
     const carga = vistaPrevia
@@ -197,7 +198,7 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
     setEnviando(true)
     setErrorEnvio(null)
     try {
-      await enviarRespuestas(slug, visibles)
+      await enviarRespuestas(slug, visibles, acepta)
       borrarBorrador(slug)
       setEnviada(true)
       irArriba()
@@ -257,10 +258,13 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
           )}
 
           {esUltima && !vistaPrevia && (
-            <p className="encuesta__consentimiento">
-              Al enviar este formulario, acepta que sus respuestas se utilicen con fines académicos e
-              institucionales del proceso de autoevaluación de la Carrera.
-            </p>
+            <label className="encuesta__consentimiento">
+              <input type="checkbox" checked={acepta} onChange={(e) => setAcepta(e.target.checked)} />
+              <span>
+                Acepto que mis respuestas se utilicen con fines académicos e institucionales del proceso de
+                autoevaluación de la Carrera, de forma confidencial y presentadas solo en resultados agregados. *
+              </span>
+            </label>
           )}
           {errorEnvio && <p className="pregunta__error" role="alert">{errorEnvio}</p>}
 
@@ -273,7 +277,7 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
                 vistaPrevia ? (
                   <span className="encuesta__sin-envio">Vista previa: el envío está deshabilitado</span>
                 ) : (
-                  <button type="button" className="boton" onClick={enviar} disabled={enviando || faltan > 0}
+                  <button type="button" className="boton" onClick={enviar} disabled={enviando || faltan > 0 || !acepta}
                     aria-describedby="contador-obligatorias">
                     {enviando ? 'Enviando…' : 'Enviar'}
                   </button>

@@ -51,7 +51,7 @@ def test_post_devuelve_429_al_superar_el_limite(base, monkeypatch, titulados):  
     monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: titulados)
     monkeypatch.setattr(limite_envios, "cantidad", 2)
     cliente = TestClient(app)
-    datos = {"answers": respuesta_valida(titulados)}
+    datos = {"answers": respuesta_valida(titulados), "consent": True}
     cabecera = {"X-Forwarded-For": "200.87.1.10"}
 
     assert cliente.post("/encuestas/titulados/respuestas", json=datos, headers=cabecera).status_code == 201
@@ -71,7 +71,7 @@ def test_no_se_puede_esquivar_falsificando_el_encabezado(base, monkeypatch, titu
     monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: titulados)
     monkeypatch.setattr(limite_envios, "cantidad", 1)
     cliente = TestClient(app)
-    datos = {"answers": respuesta_valida(titulados)}
+    datos = {"answers": respuesta_valida(titulados), "consent": True}
     # El atacante inventa la primera IP; el proxy agrega la real al final.
     assert cliente.post("/encuestas/titulados/respuestas", json=datos,
                         headers={"X-Forwarded-For": "9.9.9.1, 200.87.1.10"}).status_code == 201

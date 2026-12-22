@@ -66,7 +66,11 @@ def _borrar_envio(submission_id):
     supabase.table("tss_submissions").delete().eq("id", submission_id).execute()
 
 
-def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at=None, importado=False):
+SIN_CONSENTIMIENTO = "Debe aceptar el uso de sus respuestas para enviar la encuesta."
+
+
+def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at=None, importado=False,
+                      consentimiento=True):
     """Valida y guarda un envío completo. Devuelve el id de tss_submissions.
 
     - `encuesta`: la encuesta ya cargada (el importador la pasa para no
@@ -77,10 +81,15 @@ def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at
       Sin zona horaria se asume la de Bolivia (UTC-4).
     - `importado`: True para filas de CSV (ver `validar`); el importador lo usa
       junto con source="csv_import".
+    - `consentimiento`: valor de la casilla del formulario público. El envío se
+      rechaza si es False. Las filas importadas se respondieron en Forms, cuyo
+      aviso informaba el uso académico, y se guardan con True.
     Lanza RespuestaInvalida o EncuestaNoEncontrada.
     """
     encuesta = encuesta or cargar_encuesta(slug)
     limpias, errores = validar(encuesta, respuestas, importado)
+    if not consentimiento:
+        errores["consentimiento"] = SIN_CONSENTIMIENTO
     if errores:
         raise RespuestaInvalida(errores)
     answers, elecciones, contacto = construir_filas(encuesta, limpias)
@@ -88,7 +97,7 @@ def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at
     envio = {
         "survey_id": encuesta["survey_id"],
         "survey_version_id": encuesta["version_id"],
-        "consent_given": True,  # el formulario informa el uso académico al enviar
+        "consent_given": True,  # casilla marcada en el formulario, o aviso de Forms en las importadas
     }
     if source:
         envio["source"] = source
@@ -141,12 +150,14 @@ class EnvioRespuestas(BaseModel):
         dict[str, Texto | int | float | Annotated[list[Texto], Field(max_length=100)] | None],
         Field(max_length=200),
     ]
+    # Casilla «Acepto…» del formulario público (desmarcada por defecto).
+    consent: bool = False
 
 
 @router.post("/{slug}/respuestas", status_code=201, dependencies=[Depends(controlar_envio)])
 def crear_respuesta(slug: str, envio: EnvioRespuestas):
     try:
-        submission_id = guardar_respuesta(slug, envio.answers)
+        submission_id = guardar_respuesta(slug, envio.answers, consentimiento=envio.consent)
     except EncuestaNoEncontrada as e:
         raise HTTPException(404, str(e))
     except RespuestaInvalida as e:
