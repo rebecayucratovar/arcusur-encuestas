@@ -30,6 +30,10 @@ export async function enviarRespuestas(slug: string, answers: Answers): Promise<
     const { detail } = await r.json()
     throw new ErrorValidacion(detail?.errores ?? {})
   }
+  if (r.status === 429) {
+    const { detail } = await r.json().catch(() => ({ detail: null }))
+    throw new Error(detail?.mensaje ?? 'Se recibieron demasiados envíos desde esta conexión. Intente más tarde.')
+  }
   if (!r.ok) throw new Error(`No se pudo enviar la encuesta (${r.status}).`)
   return (await r.json()).submission_id
 }

@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState, type CSSProperties } from 'react'
 import EstadoDatos from '../components/admin/EstadoDatos'
+import { Columnas } from '../components/graficos/Graficos'
 import { ColumnasAgrupadas, Lineas } from '../components/graficos/GraficosAvanzados'
 import { IconoCerrar, IconoIdea } from '../components/Iconos'
 import { useContextoAdmin } from '../lib/admin'
@@ -9,6 +10,7 @@ import {
   type EscenarioGuardado, type Parametros,
 } from '../lib/escenarios'
 import { num, pct } from '../lib/formato'
+import { DESVIO_CRECIMIENTO, histograma, REPLICAS, simularMonteCarlo, VARIACION_IA } from '../lib/montecarlo'
 import { useSesion } from '../lib/sesion'
 
 const MAXIMO_COMPARADOS = 3
@@ -41,6 +43,14 @@ export default function Escenarios() {
   const [presetId, setPresetId] = useState('becas')
   const [p, setP] = useState<Parametros>(PRESETS[1].p)
   const resultado = useMemo(() => simular(datos.encuesta, datos.filas, p), [datos.encuesta, datos.filas, p])
+
+  const [replicas, setReplicas] = useState(REPLICAS[0])
+  const [semilla, setSemilla] = useState(2026)
+  const mc = useMemo(() => simularMonteCarlo(datos.encuesta, datos.filas, p, replicas, semilla),
+    [datos.encuesta, datos.filas, p, replicas, semilla])
+  const clases = useMemo(() => histograma(mc.ultimoAnio, 12).map((c, i) => ({
+    clave: String(i), etiqueta: `${num(c.desde, 0)}–${num(c.hasta, 0)}`, valor: c.frecuencia,
+  })), [mc])
 
   const [guardados, setGuardados] = useState<EscenarioGuardado[]>([])
   const [mensaje, setMensaje] = useState<string | null>(null)
@@ -184,6 +194,54 @@ export default function Escenarios() {
               </div>
             </section>
 
+            <section className="grafico">
+              <header className="grafico__cabecera">
+                <div>
+                  <h2>Simulación Monte Carlo del escenario, {SUPUESTOS.anios[0]}–{SUPUESTOS.anios[SUPUESTOS.anios.length - 1]}</h2>
+                  <p>{num(mc.replicas, 0)} réplicas · media e intervalo del 90 % (percentiles 5 y 95)</p>
+                </div>
+                <div className="grafico__acciones escenarios__mc-controles">
+                  <label className="filtros__campo">
+                    <span>Réplicas</span>
+                    <select className="campo campo--select" value={replicas} onChange={(e) => setReplicas(Number(e.target.value))}>
+                      {REPLICAS.map((n) => <option key={n} value={n}>{num(n, 0)}</option>)}
+                    </select>
+                  </label>
+                  <button type="button" className="boton-chico" onClick={() => setSemilla((x) => x + 1)}>Nueva corrida</button>
+                </div>
+              </header>
+              <div className="grafico__cuerpo">
+                <Lineas etiquetas={mc.anios.map((x) => x.anio)}
+                  banda={{ nombre: 'Intervalo del 90 % (P5–P95)', color: 'var(--serie-2)', inferior: mc.anios.map((x) => x.p5), superior: mc.anios.map((x) => x.p95) }}
+                  series={[
+                    { nombre: 'Modelo determinista', color: 'var(--serie-1)', valores: r.proyeccion.map((x) => x.escenario), discontinua: true },
+                    { nombre: 'Media Monte Carlo', color: 'var(--serie-2)', valores: mc.anios.map((x) => x.media) },
+                  ]} />
+                <div className="tabla-panel__desplazable">
+                  <table className="tabla-datos escenarios__proyeccion">
+                    <caption className="sr-only">Resultados de la simulación Monte Carlo por año</caption>
+                    <thead>
+                      <tr><th scope="col">Año</th>{mc.anios.map((x) => <th key={x.anio} scope="col">{x.anio}</th>)}</tr>
+                    </thead>
+                    <tbody>
+                      <tr><th scope="row">Media</th>{mc.anios.map((x) => <td key={x.anio}><strong>{num(x.media)}</strong></td>)}</tr>
+                      <tr><th scope="row">Desviación estándar</th>{mc.anios.map((x) => <td key={x.anio}>{num(x.desvio)}</td>)}</tr>
+                      <tr><th scope="row">P5</th>{mc.anios.map((x) => <td key={x.anio}>{num(x.p5)}</td>)}</tr>
+                      <tr><th scope="row">P95</th>{mc.anios.map((x) => <td key={x.anio}>{num(x.p95)}</td>)}</tr>
+                    </tbody>
+                  </table>
+                </div>
+                <h3 className="escenarios__subtitulo">Distribución de la demanda en {SUPUESTOS.anios[SUPUESTOS.anios.length - 1]} (réplicas por intervalo)</h3>
+                <Columnas datos={clases} />
+              </div>
+              <p className="analisis__nota">
+                En cada réplica se sortean: la proporción de interesados (binomial sobre las {r.n} respuestas), los titulados que
+                aceptan la beca (binomial), el crecimiento del interés en IA (triangular ±{num(VARIACION_IA * 100, 0)} %), el crecimiento
+                anual (normal, media {num(SUPUESTOS.crecimientoAnual * 100, 0)} % y desvío {num(DESVIO_CRECIMIENTO * 100, 0)} %) y la
+                preferencia por la FCyT (binomial). Semilla {mc.semilla}: la misma semilla reproduce los mismos resultados.
+              </p>
+            </section>
+
             <section className="grafico escenarios__lectura">
               <h2 className="analisis__titulo-tarjeta"><IconoIdea /> Interpretación para la toma de decisiones</h2>
               <p className="analisis__texto">
@@ -191,6 +249,12 @@ export default function Escenarios() {
                 respecto a la línea base, liderada por {r.areaLider?.etiqueta ?? '—'}.
                 {p.beca > 0 && ` Las becas activarían a unos ${num(r.nuevosPorBecas)} titulados que hoy no planean estudiar.`}
                 {' '}La cobertura de plazas de la FCyT ({r.coberturaEscenario === null ? '—' : pct(r.coberturaEscenario, 0)}) {lecturaCobertura(r.coberturaEscenario)}.
+              </p>
+              <p className="analisis__texto">
+                Considerando la incertidumbre, en {SUPUESTOS.anios[SUPUESTOS.anios.length - 1]} la demanda estaría entre{' '}
+                {num(mc.anios[mc.anios.length - 1].p5)} y {num(mc.anios[mc.anios.length - 1].p95)} titulados interesados (90 % de las réplicas), con media{' '}
+                {num(mc.anios[mc.anios.length - 1].media)}.
+                {mc.cobertura && ` La cobertura de plazas FCyT ese año quedaría entre ${pct(mc.cobertura.p5, 0)} y ${pct(mc.cobertura.p95, 0)}, y en el ${pct(mc.probInsuficiente * 100, 0)} de las réplicas sería insuficiente (menos del 90 %).`}
               </p>
               <p className="analisis__nota">
                 Modelo simplificado sobre {r.n} respuestas de los orígenes elegidos: las becas reparten la nueva demanda según las

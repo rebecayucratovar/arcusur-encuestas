@@ -53,3 +53,26 @@ describe('validar: años de vida profesional (TC-05)', () => {
     expect(validar(encuesta, { anios: ' 7 ', desempleo: '0' }, undefined, true)).toEqual({})
   })
 })
+
+describe('validar: largo máximo de textos libres', () => {
+  const textos: Survey = {
+    ...encuesta,
+    sections: [{
+      id: 's1', title: 'Datos', description: null, position: 0,
+      questions: [
+        pregunta('empresa'),
+        pregunta('competencias', { question_type: 'long_text' }),
+      ],
+    }] as Survey['sections'],
+  }
+
+  it('acepta textos hasta el límite', () => {
+    expect(validar(textos, { empresa: 'a'.repeat(300), competencias: 'b'.repeat(2000) })).toEqual({})
+  })
+
+  it('rechaza textos que lo superan', () => {
+    const errores = validar(textos, { empresa: 'a'.repeat(301), competencias: 'b'.repeat(2001) })
+    expect(errores.empresa).toMatch(/300 caracteres/)
+    expect(errores.competencias).toMatch(/2000 caracteres/)
+  })
+})

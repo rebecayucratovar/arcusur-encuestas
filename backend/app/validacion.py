@@ -16,6 +16,10 @@ RE_NUMERO = re.compile(r"\d+(?:[.,]\d+)?")
 
 OBLIGATORIA = "Esta pregunta es obligatoria."
 
+# Largo máximo de los textos libres en el formulario (el frontend usa los mismos valores).
+MAX_TEXTO_LARGO = 2000  # long_text
+MAX_TEXTO_CORTO = 300   # short_text y email
+
 
 def preguntas(encuesta):
     return [q for s in encuesta["sections"] for q in s["questions"]]
@@ -65,6 +69,10 @@ def _validar_valor(q, valor, limpias, importado=False):
     if not isinstance(valor, (str, int, float)):
         return None, "Respuesta no válida."
     texto = str(valor).strip()
+
+    maximo = MAX_TEXTO_LARGO if tipo == "long_text" else MAX_TEXTO_CORTO
+    if not importado and len(texto) > maximo:
+        return None, f"El texto no puede superar los {maximo} caracteres (tiene {len(texto)})."
 
     if tipo == "email":
         return (texto, None) if RE_EMAIL.match(texto) else (None, "Correo electrónico no válido.")

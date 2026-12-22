@@ -11,6 +11,10 @@ const RE_NUMERO = /^\d+(?:[.,]\d+)?$/
 
 export const OBLIGATORIA = 'Esta pregunta es obligatoria.'
 
+// Largo máximo de los textos libres (los mismos valores que el backend).
+export const MAX_TEXTO_LARGO = 2000 // long_text
+export const MAX_TEXTO_CORTO = 300 // short_text y email
+
 export function vacio(valor: AnswerValue | undefined): boolean {
   if (valor === undefined) return true
   return Array.isArray(valor) ? valor.length === 0 : valor.trim() === ''
@@ -46,6 +50,11 @@ function validarValor(q: Question, valor: AnswerValue, visibles: Answers, import
   }
   if (Array.isArray(valor)) return null
   const texto = valor.trim()
+
+  const maximo = q.question_type === 'long_text' ? MAX_TEXTO_LARGO : MAX_TEXTO_CORTO
+  if (!importado && texto.length > maximo) {
+    return `El texto no puede superar los ${maximo} caracteres (tiene ${texto.length}).`
+  }
 
   if (q.question_type === 'email') return RE_EMAIL.test(texto) ? null : 'Correo electrónico no válido.'
   if (cfg.input === 'decimal') {

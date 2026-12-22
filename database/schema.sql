@@ -90,11 +90,16 @@ create table if not exists public.tss_answer_choices (
 
 create table if not exists public.tss_submission_contacts (
   submission_id uuid primary key references public.tss_submissions(id) on delete cascade,
+  full_name text,
   email text,
   phone text,
   linkedin_url text,
   allow_contact boolean not null default false
 );
+
+-- Bases creadas con una versión anterior de este archivo no tenían full_name
+-- (la usa la migración de importación CSV).
+alter table public.tss_submission_contacts add column if not exists full_name text;
 
 create table if not exists public.tss_admin_roles (
   user_id uuid primary key references auth.users(id) on delete cascade,

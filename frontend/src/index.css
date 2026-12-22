@@ -139,6 +139,7 @@ button, input, select, textarea { font: inherit; color: inherit; }
 .campo--select { max-width: 380px; cursor: pointer; }
 .pregunta__otro .campo { margin-top: 0; }
 .pregunta--error .campo { border-color: var(--rojo); }
+.contador { margin: 4px 0 0; font-size: 12px; color: var(--gris, #6b7280); text-align: right; }
 textarea.campo { resize: vertical; }
 
 .likert { display: grid; gap: 8px; margin-top: 12px; }
@@ -717,3 +718,7 @@ textarea.campo { resize: vertical; }
   .contactos__acciones, .contactos__acciones .busqueda { width: 100%; }
   .mapeo__select { min-width: 160px; }
 }
+
+/* Monte Carlo en Escenarios */
+.escenarios__mc-controles { display: flex; align-items: flex-end; gap: 8px; }
+.escenarios__subtitulo { margin: 20px 0 8px; font-size: 14px; font-weight: 600; }

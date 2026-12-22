@@ -78,10 +78,16 @@ export function ColumnasAgrupadas({ categorias, series, decimales = 0 }: {
 
 // ---------------------------------------------------------------- líneas
 
-export function Lineas({ etiquetas, series }: { etiquetas: (string | number)[]; series: Serie[] }) {
+export interface Banda { nombre: string; color: string; inferior: number[]; superior: number[] }
+
+export function Lineas({ etiquetas, series, banda }: {
+  etiquetas: (string | number)[]; series: Serie[]
+  /** Zona sombreada entre dos curvas (p. ej. intervalo P5–P95 de una simulación). */
+  banda?: Banda
+}) {
   const [activo, setActivo] = useState<number | null>(null)
   const W = 640, H = 240, izq = 44, der = 16, arr = 12, aba = 28
-  const valores = series.flatMap((s) => s.valores)
+  const valores = [...series.flatMap((s) => s.valores), ...(banda ? [...banda.inferior, ...banda.superior] : [])]
   // Eje Y ajustado al rango de los datos (no empieza en 0 para que se vea la evolución).
   const minimo = Math.floor(Math.min(...valores) * 0.9 / 10) * 10
   const marcasBrutas = escala(Math.max(1, Math.max(...valores) - minimo))
@@ -101,6 +107,10 @@ export function Lineas({ etiquetas, series }: { etiquetas: (string | number)[]; 
           </g>
         ))}
         {etiquetas.map((e, i) => <text key={String(e)} x={x(i)} y={H - 8} textAnchor="middle" className="lineas__eje">{e}</text>)}
+        {banda && (
+          <polygon fill={banda.color} fillOpacity={0.18} stroke="none"
+            points={[...banda.superior.map((v, i) => `${x(i)},${y(v)}`), ...banda.inferior.map((v, i) => `${x(i)},${y(v)}`).reverse()].join(' ')} />
+        )}
         {activo !== null && <line x1={x(activo)} x2={x(activo)} y1={arr} y2={H - aba} className="lineas__cursor" />}
         {series.map((s) => (
           <g key={s.nombre}>
@@ -123,10 +133,16 @@ export function Lineas({ etiquetas, series }: { etiquetas: (string | number)[]; 
       {activo !== null && (
         <div className="tooltip lineas__tooltip" style={{ left: `${(x(activo) / W) * 100}%` }} role="status">
           {series.map((s) => <span key={s.nombre} className="tooltip__fila"><i style={{ background: s.color }} /><strong>{num(s.valores[activo])}</strong> {s.nombre}</span>)}
+          {banda && <span className="tooltip__fila"><i style={{ background: banda.color, opacity: 0.4 }} /><strong>{num(banda.inferior[activo])} – {num(banda.superior[activo])}</strong> {banda.nombre}</span>}
           <small>{etiquetas[activo]}</small>
         </div>
       )}
       <Leyenda series={series} linea />
+      {banda && (
+        <ul className="leyenda leyenda--fila leyenda--centro">
+          <li><span className="leyenda__marca" style={{ background: banda.color, opacity: 0.35 }} />{banda.nombre}</li>
+        </ul>
+      )}
     </div>
   )
 }

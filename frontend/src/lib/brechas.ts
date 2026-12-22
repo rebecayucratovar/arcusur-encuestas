@@ -88,23 +88,27 @@ export function lecturaBrecha(brecha: number): string {
 
 export interface DefTermino { termino: string; tipo: 'area' | 'herramienta'; patron: RegExp }
 
-/** Términos que se buscan en las respuestas 10 y 11 de empleadores (sin tildes, en minúsculas). */
+/**
+ * Catálogo de codificación de las respuestas abiertas 10 y 11 de empleadores (sin tildes, en minúsculas).
+ * Cada término reúne sus variantes en español y en inglés (p. ej. «IA» y «AI»), porque varias
+ * respuestas se escribieron en inglés.
+ */
 export const TERMINOS: DefTermino[] = [
-  { termino: 'Inteligencia artificial', tipo: 'area', patron: /\b(ia|ai|inteligencia artificial|inteligente artificial)\b/ },
-  { termino: 'IA generativa', tipo: 'area', patron: /\b(generativa|llms?|prompts?|chatgpt)\b/ },
-  { termino: 'Agentes de IA', tipo: 'area', patron: /\bagent(es|ic[oa]s?|ica)\b/ },
+  { termino: 'Inteligencia artificial', tipo: 'area', patron: /\b(ia|ai|a\.i\.|inteligencia artificial|inteligente artificial|artificial intelligence)\b/ },
+  { termino: 'IA generativa', tipo: 'area', patron: /\b(generativa|generative|gen ?ai|llms?|prompts?|prompt engineering|chatgpt)\b/ },
+  { termino: 'Agentes de IA', tipo: 'area', patron: /\b(agent(es|ic[oa]s?|ica|s)?|ai agents?)\b/ },
   { termino: 'Machine learning', tipo: 'area', patron: /\b(machine learning|maching learning|aprendizaje automatico|ml|mlops|deep learning)\b/ },
-  { termino: 'Ciberseguridad', tipo: 'area', patron: /\b(ciber ?seguridad|seguridad (informatica|de (la )?informacion|de sistemas)|devsecops)\b/ },
-  { termino: 'Computación en la nube', tipo: 'area', patron: /\b(nube|cloud|serverless)\b/ },
-  { termino: 'Análisis de datos', tipo: 'area', patron: /\b(analisis de datos|analitica de datos|business intelligence|inteligencia de negocios)\b/ },
-  { termino: 'Ciencia de datos', tipo: 'area', patron: /\b(ciencia de datos|data science|ingenier(ia|os) de datos|big data|data warehouse)\b/ },
-  { termino: 'Internet de las cosas', tipo: 'area', patron: /\b(iot|internet de las cosas)\b/ },
-  { termino: 'Automatización', tipo: 'area', patron: /\bautomatiza(cion|ciones|r)\b/ },
+  { termino: 'Ciberseguridad', tipo: 'area', patron: /\b(ciber ?seguridad|cyber ?security|seguridad (informatica|de (la )?informacion|de sistemas)|information security|devsecops)\b/ },
+  { termino: 'Computación en la nube', tipo: 'area', patron: /\b(nube|cloud|cloud computing|serverless)\b/ },
+  { termino: 'Análisis de datos', tipo: 'area', patron: /\b(analisis de datos|analitica de datos|data analy(sis|tics)|business intelligence|inteligencia de negocios)\b/ },
+  { termino: 'Ciencia de datos', tipo: 'area', patron: /\b(ciencia de datos|data science|ingenier(ia|os) de datos|data engineering|big data|data warehouse)\b/ },
+  { termino: 'Internet de las cosas', tipo: 'area', patron: /\b(iot|internet de las cosas|internet of things)\b/ },
+  { termino: 'Automatización', tipo: 'area', patron: /\b(automatiza(cion|ciones|r)|automation|rpa)\b/ },
   { termino: 'DevOps', tipo: 'area', patron: /\b(devops|ci\/cd)\b/ },
-  { termino: 'Desarrollo móvil', tipo: 'area', patron: /\b(movil(es)?|apps? moviles|programacion movil)\b/ },
-  { termino: 'Arquitectura de software', tipo: 'area', patron: /\b(arquitectura de software|microservicios|sistemas distribuidos)\b/ },
+  { termino: 'Desarrollo móvil', tipo: 'area', patron: /\b(movil(es)?|apps? moviles|programacion movil|mobile)\b/ },
+  { termino: 'Arquitectura de software', tipo: 'area', patron: /\b(arquitectura de software|software architecture|microservicios|microservices|sistemas distribuidos)\b/ },
   { termino: 'Blockchain', tipo: 'area', patron: /\b(blockchain|solidity)\b/ },
-  { termino: 'Transformación digital', tipo: 'area', patron: /\btransformacion digital\b/ },
+  { termino: 'Transformación digital', tipo: 'area', patron: /\b(transformacion digital|digital transformation)\b/ },
   { termino: 'Python', tipo: 'herramienta', patron: /\b(python|phyton|pandas|numpy)\b/ },
   { termino: 'Git / GitHub', tipo: 'herramienta', patron: /\bgit(hub|lab)?\b/ },
   { termino: 'Docker', tipo: 'herramienta', patron: /\b(docker|contenedores)\b/ },

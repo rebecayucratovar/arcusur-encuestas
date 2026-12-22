@@ -1,12 +1,14 @@
 """Guardado de respuestas: lo usan POST /encuestas/{slug}/respuestas y el importador de CSV."""
 
 from datetime import datetime, timedelta, timezone
+from typing import Annotated
 
-from fastapi import APIRouter, HTTPException
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, HTTPException
+from pydantic import BaseModel, Field, StringConstraints
 
 from app.db import supabase
 from app.encuestas import EncuestaNoEncontrada, cargar_encuesta
+from app.limite import controlar_envio
 from app.validacion import CON_OPCIONES, preguntas, validar
 
 router = APIRouter(prefix="/encuestas", tags=["respuestas"])
@@ -129,11 +131,19 @@ def normalizar_fecha(fecha):
     return fecha
 
 
+# Tope duro del cuerpo del envío, para cortar textos enormes antes de validar.
+# El mensaje claro por pregunta (2000 / 300 caracteres) lo da validar().
+Texto = Annotated[str, StringConstraints(max_length=10_000)]
+
+
 class EnvioRespuestas(BaseModel):
-    answers: dict[str, str | int | float | list[str] | None]
+    answers: Annotated[
+        dict[str, Texto | int | float | Annotated[list[Texto], Field(max_length=100)] | None],
+        Field(max_length=200),
+    ]
 
 
-@router.post("/{slug}/respuestas", status_code=201)
+@router.post("/{slug}/respuestas", status_code=201, dependencies=[Depends(controlar_envio)])
 def crear_respuesta(slug: str, envio: EnvioRespuestas):
     try:
         submission_id = guardar_respuesta(slug, envio.answers)

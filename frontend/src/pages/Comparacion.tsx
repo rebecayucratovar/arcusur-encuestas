@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import EstadoDatos from '../components/admin/EstadoDatos'
+import { Barras } from '../components/graficos/Graficos'
 import { NubeTerminos, Radar } from '../components/graficos/GraficosAvanzados'
 import { IconoDescargar, IconoTabla } from '../components/Iconos'
 import { useContextoAdmin } from '../lib/admin'
@@ -17,7 +18,7 @@ export default function Comparacion() {
   const { origenes } = useContextoAdmin()
   const emp = useDatosEncuesta('empleadores', origenes)
   const tit = useDatosEncuesta('titulados', origenes)
-  const [verTablaTerminos, setVerTablaTerminos] = useState(false)
+  const [vistaTerminos, setVistaTerminos] = useState<'barras' | 'nube' | 'tabla'>('barras')
 
   // Número de pregunta de cada código ("P13"), para citar las fuentes.
   const numeros = useMemo(() => {
@@ -139,14 +140,19 @@ export default function Comparacion() {
               <p>Menciones en las respuestas abiertas 10 y 11 de {respuestasAbiertas} empleadores (texto libre)</p>
             </div>
             <div className="grafico__acciones">
-              <button type="button" className="boton-chico" aria-pressed={verTablaTerminos} onClick={() => setVerTablaTerminos((v) => !v)}>
-                <IconoTabla /> {verTablaTerminos ? 'Nube' : 'Tabla'}
-              </button>
+              {(['barras', 'nube', 'tabla'] as const).map((v) => (
+                <button key={v} type="button" className="boton-chico" aria-pressed={vistaTerminos === v} onClick={() => setVistaTerminos(v)}>
+                  {v === 'tabla' && <IconoTabla />} {v === 'barras' ? 'Barras' : v === 'nube' ? 'Nube' : 'Tabla'}
+                </button>
+              ))}
             </div>
           </header>
           <div className="grafico__cuerpo">
             {terminos.length === 0 ? <p className="analisis__nota">Todavía no hay respuestas abiertas.</p>
-              : verTablaTerminos ? (
+              : vistaTerminos === 'barras' ? (
+                <Barras leyenda={['Área de conocimiento', 'Herramienta']} datos={terminos.map((t) => ({
+                  clave: t.termino, etiqueta: t.termino, valor: t.menciones, destacado: t.tipo === 'area' }))} />
+              ) : vistaTerminos === 'tabla' ? (
                 <table className="tabla-datos">
                   <thead><tr><th>Término</th><th>Tipo</th><th>Respuestas que lo mencionan</th></tr></thead>
                   <tbody>{terminos.map((t) => <tr key={t.termino}><td>{t.termino}</td><td>{t.tipo === 'area' ? 'Área de conocimiento' : 'Herramienta'}</td><td>{t.menciones}</td></tr>)}</tbody>
@@ -154,7 +160,7 @@ export default function Comparacion() {
               ) : <NubeTerminos terminos={terminos} />}
           </div>
           <p className="analisis__nota">
-            Se cuentan términos de un diccionario (lib/brechas.ts), sin distinguir tildes ni mayúsculas; cada respuesta cuenta una vez por término.
+            Codificación con un catálogo de términos (lib/brechas.ts) que reúne variantes en español e inglés (p. ej. «IA» y «AI»), sin distinguir tildes ni mayúsculas; cada respuesta cuenta una vez por término.
           </p>
         </section>
       </EstadoDatos>
