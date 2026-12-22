@@ -197,3 +197,17 @@ def test_importado_recorta_espacios_en_numeros(titulados):
     limpias, errores = validar(titulados, respuestas, importado=True)
     assert errores == {}
     assert limpias["anios_profesional"] == 7
+
+
+@pytest.mark.parametrize("codigo, maximo", [("nombre_empresa", 300), ("competencias", 2000)])
+def test_textos_libres_con_largo_maximo(empleadores, codigo, maximo):
+    respuestas = respuesta_valida(empleadores)
+    assert validar(empleadores, respuestas | {codigo: "a" * maximo})[1] == {}
+
+    errores = validar(empleadores, respuestas | {codigo: "a" * (maximo + 1)})[1]
+    assert errores == {codigo: f"El texto no puede superar los {maximo} caracteres (tiene {maximo + 1})."}
+
+
+def test_textos_largos_se_aceptan_al_importar(empleadores):
+    respuestas = respuesta_valida(empleadores) | {"competencias": "a" * 5000}
+    assert validar(empleadores, respuestas, importado=True)[1] == {}

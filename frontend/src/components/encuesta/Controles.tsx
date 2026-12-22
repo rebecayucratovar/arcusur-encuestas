@@ -1,4 +1,5 @@
 import type { Question } from '../../types'
+import { MAX_TEXTO_CORTO, MAX_TEXTO_LARGO } from '../../lib/validacion'
 
 interface Props<T> {
   q: Question
@@ -85,11 +86,17 @@ export function Texto({ q, valor, onChange, invalido }: Props<string>) {
     placeholder: 'Escriba su respuesta',
   }
   if (q.question_type === 'long_text') {
-    return <textarea {...comun} rows={4} onChange={(e) => onChange(e.target.value)} />
+    const largo = (valor ?? '').length
+    return (
+      <>
+        <textarea {...comun} rows={4} maxLength={MAX_TEXTO_LARGO} onChange={(e) => onChange(e.target.value)} />
+        <p className="contador">{largo} / {MAX_TEXTO_LARGO} caracteres</p>
+      </>
+    )
   }
   const tipo = q.question_type === 'email' ? 'email' : cfg.input === 'url' ? 'url' : cfg.input === 'phone' ? 'tel' : 'text'
   return (
     <input {...comun} type={tipo} inputMode={cfg.input === 'decimal' ? 'decimal' : undefined}
-      onChange={(e) => onChange(e.target.value)} />
+      maxLength={MAX_TEXTO_CORTO} onChange={(e) => onChange(e.target.value)} />
   )
 }

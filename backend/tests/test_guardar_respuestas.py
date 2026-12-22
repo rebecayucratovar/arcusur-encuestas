@@ -154,3 +154,11 @@ def test_post_respuestas_404_si_la_encuesta_no_existe(base, monkeypatch):
     monkeypatch.setattr(respuestas, "cargar_encuesta", no_existe)
     r = TestClient(app).post("/encuestas/otra/respuestas", json={"answers": {}})
     assert r.status_code == 404
+
+
+def test_post_respuestas_rechaza_texto_de_5_mb_sin_guardar(base, monkeypatch, empleadores):
+    monkeypatch.setattr(respuestas, "cargar_encuesta", lambda slug: empleadores)
+    datos = respuesta_valida(empleadores) | {"competencias": "a" * 5_000_000}
+    r = TestClient(app).post("/encuestas/empleadores/respuestas", json={"answers": datos})
+    assert r.status_code == 422
+    assert not base.tablas.get("tss_submissions")

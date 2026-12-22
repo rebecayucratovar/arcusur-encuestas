@@ -79,3 +79,12 @@ def titulados():
 @pytest.fixture(scope="session")
 def empleadores():
     return encuesta_desde_catalogo("empleadores")
+
+
+@pytest.fixture(autouse=True)
+def _limite_envios_limpio():
+    """Cada prueba empieza sin envíos contados por el límite por IP."""
+    from app.limite import limite_envios
+    limite_envios.reiniciar()
+    yield
+    limite_envios.reiniciar()
