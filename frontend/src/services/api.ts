@@ -20,15 +20,24 @@ export async function obtenerEncuesta(slug: string): Promise<Survey> {
   return r.json()
 }
 
-export async function enviarRespuestas(slug: string, answers: Answers, consent: boolean): Promise<string> {
+export interface ExtrasEnvio {
+  /** Campo trampa invisible; una persona lo deja vacío. */
+  sitio_web?: string
+  /** Token de Cloudflare Turnstile, si el CAPTCHA está activo. */
+  captcha?: string | null
+}
+
+export async function enviarRespuestas(slug: string, answers: Answers, consent: boolean, extras: ExtrasEnvio = {}): Promise<string> {
   const r = await fetch(`${API_URL}/encuestas/${slug}/respuestas`, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ answers, consent }),
+    body: JSON.stringify({ answers, consent, sitio_web: extras.sitio_web ?? '', captcha: extras.captcha ?? null }),
   })
   if (r.status === 422) {
     const { detail } = await r.json()
     if (detail?.errores?.consentimiento) throw new Error(detail.errores.consentimiento)
+    if (detail?.errores?.captcha) throw new Error(detail.errores.captcha)
+    if (detail?.errores && Object.keys(detail.errores).length === 0) throw new Error(detail?.mensaje ?? 'No se pudo registrar el envío.')
     throw new ErrorValidacion(detail?.errores ?? {})
   }
   if (r.status === 429) {

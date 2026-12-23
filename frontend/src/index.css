@@ -723,3 +723,5 @@ textarea.campo { resize: vertical; }
 /* Monte Carlo en Escenarios */
 .escenarios__mc-controles { display: flex; align-items: flex-end; gap: 8px; }
 .escenarios__subtitulo { margin: 20px 0 8px; font-size: 14px; font-weight: 600; }
+.encuesta__trampa { position: absolute; left: -10000px; width: 1px; height: 1px; overflow: hidden; }
+.encuesta__captcha { margin-top: 16px; }

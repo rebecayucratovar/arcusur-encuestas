@@ -105,6 +105,8 @@ Hay **dos** archivos `.env`, uno por carpeta. Ninguno se sube a GitHub (están e
 Vite lee `frontend/.env` solo al arrancar: después de cambiarlo, detener `npm run dev` y volver a ejecutarlo.
 
 | `backend/.env` | `LIMITE_ENVIOS` | `5/600` (opcional) | Envíos permitidos por conexión y ventana en segundos; `0` lo desactiva |
+| `backend/.env` | `TURNSTILE_SECRET` | opcional | Clave secreta de Cloudflare Turnstile; si está vacía no se exige CAPTCHA |
+| `frontend/.env` | `VITE_TURNSTILE_SITEKEY` | opcional | Clave del sitio de Turnstile; muestra el CAPTCHA al final de la encuesta |
 
 ## Base de datos desde cero
 
@@ -171,6 +173,8 @@ npx tsc -b; npx eslint src               # tipos y estilo
 ## Seguridad y privacidad
 
 - Ningún `.env` se sube a GitHub ni se incluye en copias o ZIP del proyecto: cada instalación usa sus propias claves.
+- El formulario público rechaza un segundo envío con el mismo correo en la misma encuesta, tiene un campo trampa
+  invisible contra robots y, si se configuran las claves de Turnstile, un CAPTCHA.
 - El formulario público limita los envíos por conexión (`LIMITE_ENVIOS`, 5 cada 10 minutos por defecto). La IP
   solo se cuenta en memoria y no se guarda en la base.
 - Los textos libres tienen largo máximo (2000 caracteres en preguntas abiertas, 300 en respuestas cortas),
