@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import MatrizLikert from '../components/encuesta/MatrizLikert'
 import Pregunta from '../components/encuesta/Pregunta'
@@ -58,6 +58,38 @@ function armarBloques(preguntas: Question[], todas: Map<string, Question>): Bloq
 
 const claveBorrador = (slug: string) => `encuesta:${slug}`
 
+// CAPTCHA (Cloudflare Turnstile): solo se muestra si está configurada la clave del sitio.
+const TURNSTILE_SITEKEY = import.meta.env.VITE_TURNSTILE_SITEKEY as string | undefined
+type Turnstile = { render: (el: HTMLElement, o: Record<string, unknown>) => string; remove: (id: string) => void }
+
+function Captcha({ onToken }: { onToken: (t: string) => void }) {
+  const caja = useRef<HTMLDivElement>(null)
+  useEffect(() => {
+    if (!TURNSTILE_SITEKEY || !caja.current) return
+    let id: string | null = null
+    const dibujar = () => {
+      const ts = (window as unknown as { turnstile?: Turnstile }).turnstile
+      if (!ts || !caja.current) return
+      id = ts.render(caja.current, {
+        sitekey: TURNSTILE_SITEKEY, language: 'es',
+        callback: (t: string) => onToken(t), 'expired-callback': () => onToken(''),
+      })
+    }
+    let script = document.querySelector<HTMLScriptElement>('script[data-turnstile]')
+    if (!script) {
+      script = document.createElement('script')
+      script.src = 'https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit'
+      script.async = true
+      script.dataset.turnstile = '1'
+      document.head.appendChild(script)
+    }
+    if ((window as unknown as { turnstile?: Turnstile }).turnstile) dibujar()
+    else script.addEventListener('load', dibujar, { once: true })
+    return () => { if (id) (window as unknown as { turnstile?: Turnstile }).turnstile?.remove(id) }
+  }, [onToken])
+  return <div ref={caja} className="encuesta__captcha" />
+}
+
 function leerBorrador(slug: string): { respuestas: Answers; seccionId: string | null } {
   try {
     const guardado = localStorage.getItem(claveBorrador(slug))
@@ -105,6 +137,8 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
   const [errorEnvio, setErrorEnvio] = useState<string | null>(null)
   const [enviada, setEnviada] = useState(false)
   const [acepta, setAcepta] = useState(false)
+  const [trampa, setTrampa] = useState('')
+  const [captcha, setCaptcha] = useState('')
 
   useEffect(() => {
     const carga = vistaPrevia
@@ -198,7 +232,7 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
     setEnviando(true)
     setErrorEnvio(null)
     try {
-      await enviarRespuestas(slug, visibles, acepta)
+      await enviarRespuestas(slug, visibles, acepta, { sitio_web: trampa, captcha: captcha || null })
       borrarBorrador(slug)
       setEnviada(true)
       irArriba()
@@ -266,6 +300,16 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
               </span>
             </label>
           )}
+          {esUltima && !vistaPrevia && (
+            <>
+              {/* Campo trampa: invisible para las personas; los robots que llenan todo lo completan. */}
+              <div className="encuesta__trampa" aria-hidden="true">
+                <label>Sitio web<input type="text" tabIndex={-1} autoComplete="off" value={trampa}
+                  onChange={(e) => setTrampa(e.target.value)} /></label>
+              </div>
+              {TURNSTILE_SITEKEY && <Captcha onToken={setCaptcha} />}
+            </>
+          )}
           {errorEnvio && <p className="pregunta__error" role="alert">{errorEnvio}</p>}
 
           <div className="encuesta__pie">
@@ -277,7 +321,7 @@ export default function Encuesta({ slug, vistaPrevia = false }: { slug: string; 
                 vistaPrevia ? (
                   <span className="encuesta__sin-envio">Vista previa: el envío está deshabilitado</span>
                 ) : (
-                  <button type="button" className="boton" onClick={enviar} disabled={enviando || faltan > 0 || !acepta}
+                  <button type="button" className="boton" onClick={enviar} disabled={enviando || faltan > 0 || !acepta || (!!TURNSTILE_SITEKEY && !captcha)}
                     aria-describedby="contador-obligatorias">
                     {enviando ? 'Enviando…' : 'Enviar'}
                   </button>

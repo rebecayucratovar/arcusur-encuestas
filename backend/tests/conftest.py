@@ -88,3 +88,11 @@ def _limite_envios_limpio():
     limite_envios.reiniciar()
     yield
     limite_envios.reiniciar()
+
+
+@pytest.fixture(autouse=True)
+def _sin_correos_previos(monkeypatch):
+    """Por defecto ningún correo está registrado; las pruebas de unicidad lo cambian."""
+    from app import antibots
+    monkeypatch.setattr(antibots, "correo_repetido", lambda survey_id, correo: False)
+    monkeypatch.delenv("TURNSTILE_SECRET", raising=False)

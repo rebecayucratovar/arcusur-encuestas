@@ -3,12 +3,13 @@
 from datetime import datetime, timedelta, timezone
 from typing import Annotated
 
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Request
 from pydantic import BaseModel, Field, StringConstraints
 
+from app import antibots
 from app.db import supabase
 from app.encuestas import EncuestaNoEncontrada, cargar_encuesta
-from app.limite import controlar_envio
+from app.limite import controlar_envio, ip_cliente
 from app.validacion import CON_OPCIONES, preguntas, validar
 
 router = APIRouter(prefix="/encuestas", tags=["respuestas"])
@@ -70,7 +71,7 @@ SIN_CONSENTIMIENTO = "Debe aceptar el uso de sus respuestas para enviar la encue
 
 
 def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at=None, importado=False,
-                      consentimiento=True):
+                      consentimiento=True, correo_unico=False):
     """Valida y guarda un envío completo. Devuelve el id de tss_submissions.
 
     - `encuesta`: la encuesta ya cargada (el importador la pasa para no
@@ -81,6 +82,8 @@ def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at
       Sin zona horaria se asume la de Bolivia (UTC-4).
     - `importado`: True para filas de CSV (ver `validar`); el importador lo usa
       junto con source="csv_import".
+    - `correo_unico`: True en el formulario público: rechaza un segundo envío con
+      el mismo correo en la misma encuesta (las filas importadas no se controlan).
     - `consentimiento`: valor de la casilla del formulario público. El envío se
       rechaza si es False. Las filas importadas se respondieron en Forms, cuyo
       aviso informaba el uso académico, y se guardan con True.
@@ -93,6 +96,11 @@ def guardar_respuesta(slug, respuestas, source=None, encuesta=None, submitted_at
     if errores:
         raise RespuestaInvalida(errores)
     answers, elecciones, contacto = construir_filas(encuesta, limpias)
+    if correo_unico and contacto and contacto.get("email"):
+        if antibots.correo_repetido(encuesta["survey_id"], contacto["email"]):
+            codigo = next(q["code"] for q in preguntas(encuesta)
+                          if q["configuration"].get("contact_field") == "email")
+            raise RespuestaInvalida({codigo: antibots.CORREO_REPETIDO})
 
     envio = {
         "survey_id": encuesta["survey_id"],
@@ -152,12 +160,21 @@ class EnvioRespuestas(BaseModel):
     ]
     # Casilla «Acepto…» del formulario público (desmarcada por defecto).
     consent: bool = False
+    # Campo trampa invisible: una persona lo deja vacío.
+    sitio_web: Annotated[str, StringConstraints(max_length=200)] = ""
+    # Token de Cloudflare Turnstile (solo si el CAPTCHA está activo).
+    captcha: Annotated[str, StringConstraints(max_length=4000)] | None = None
 
 
 @router.post("/{slug}/respuestas", status_code=201, dependencies=[Depends(controlar_envio)])
-def crear_respuesta(slug: str, envio: EnvioRespuestas):
+def crear_respuesta(slug: str, envio: EnvioRespuestas, request: Request):
+    if envio.sitio_web.strip():
+        raise HTTPException(422, {"mensaje": "No se pudo registrar el envío.", "errores": {}})
+    if not antibots.verificar_captcha(envio.captcha, ip_cliente(request)):
+        raise HTTPException(422, {"mensaje": antibots.CAPTCHA_FALLIDO,
+                                  "errores": {"captcha": antibots.CAPTCHA_FALLIDO}})
     try:
-        submission_id = guardar_respuesta(slug, envio.answers, consentimiento=envio.consent)
+        submission_id = guardar_respuesta(slug, envio.answers, consentimiento=envio.consent, correo_unico=True)
     except EncuestaNoEncontrada as e:
         raise HTTPException(404, str(e))
     except RespuestaInvalida as e:
